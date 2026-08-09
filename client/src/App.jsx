@@ -3,6 +3,7 @@ import axios from 'axios'
 import ChemicalDatabase from './components/ChemicalDatabase.jsx'
 import Calculators from './components/Calculators.jsx'
 import ReactionAssistant from './components/ReactionAssistant.jsx'
+import ExperimentAnalysis from './components/ExperimentAnalysis.jsx'
 
 // Inline placeholders for other views until we create their dedicated files in subsequent steps
 function DashboardView({ setActiveTab, setCalculatorPreset }) {
@@ -56,28 +57,44 @@ function DashboardView({ setActiveTab, setCalculatorPreset }) {
       </div>
 
       <div className="row g-4">
-        <div className="col-12 col-md-4">
-          <div className="glass-panel p-4 glass-card text-center">
-            <div className="fs-1 text-info mb-2"><i className="bi bi-calculator"></i></div>
-            <h5 className="text-bright">Laboratory Calculators</h5>
-            <p className="text-muted small">Perform molarity, dilution, and mass calculations with steps and units.</p>
-            <button onClick={() => setActiveTab('calculators')} className="btn btn-sm btn-glass-secondary">Open Tools</button>
+        <div className="col-12 col-md-3">
+          <div className="glass-panel p-4 glass-card text-center h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div className="fs-1 text-info mb-2"><i className="bi bi-calculator"></i></div>
+              <h5 className="text-bright">Laboratory Calculators</h5>
+              <p className="text-muted small">Perform molarity, dilution, and mass calculations with steps and units.</p>
+            </div>
+            <button onClick={() => setActiveTab('calculators')} className="btn btn-sm btn-glass-secondary mt-2">Open Tools</button>
           </div>
         </div>
-        <div className="col-12 col-md-4">
-          <div className="glass-panel p-4 glass-card text-center">
-            <div className="fs-1 text-warning mb-2"><i className="bi bi-node-plus"></i></div>
-            <h5 className="text-bright">Reaction Assistant</h5>
-            <p className="text-muted small">Search and balance chemical equations, discover reaction properties, and list observations.</p>
-            <button onClick={() => setActiveTab('reactions')} className="btn btn-sm btn-glass-secondary">Find Reactions</button>
+        <div className="col-12 col-md-3">
+          <div className="glass-panel p-4 glass-card text-center h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div className="fs-1 text-warning mb-2"><i className="bi bi-node-plus"></i></div>
+              <h5 className="text-bright">Reaction Assistant</h5>
+              <p className="text-muted small">Search and balance chemical equations, discover reaction properties, and list observations.</p>
+            </div>
+            <button onClick={() => setActiveTab('reactions')} className="btn btn-sm btn-glass-secondary mt-2">Find Reactions</button>
           </div>
         </div>
-        <div className="col-12 col-md-4">
-          <div className="glass-panel p-4 glass-card text-center">
-            <div className="fs-1 text-success mb-2"><i className="bi bi-journal-medical"></i></div>
-            <h5 className="text-bright">Chemical Database</h5>
-            <p className="text-muted small">Look up molecular weights, safety hazard sheets, and usages of common chemical agents.</p>
-            <button onClick={() => setActiveTab('chemicals')} className="btn btn-sm btn-glass-secondary">View Database</button>
+        <div className="col-12 col-md-3">
+          <div className="glass-panel p-4 glass-card text-center h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div className="fs-1 text-success mb-2"><i className="bi bi-journal-medical"></i></div>
+              <h5 className="text-bright">Chemical Database</h5>
+              <p className="text-muted small">Look up molecular weights, safety hazard sheets, and usages of common chemical agents.</p>
+            </div>
+            <button onClick={() => setActiveTab('chemicals')} className="btn btn-sm btn-glass-secondary mt-2">View Database</button>
+          </div>
+        </div>
+        <div className="col-12 col-md-3">
+          <div className="glass-panel p-4 glass-card text-center h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div className="fs-1 text-danger mb-2"><i className="bi bi-clipboard-pulse"></i></div>
+              <h5 className="text-bright">Experiment Analysis</h5>
+              <p className="text-muted small">Walk through interactive steps, check safety precautions, and perform real-time stoichiometric/titration analysis.</p>
+            </div>
+            <button onClick={() => setActiveTab('experiments')} className="btn btn-sm btn-glass-secondary mt-2">Launch Lab</button>
           </div>
         </div>
       </div>
@@ -89,6 +106,7 @@ function App() {
   const [activeTab, setActiveTab] = useState('dashboard')
   const [selectedChemical, setSelectedChemical] = useState(null)
   const [calculatorPreset, setCalculatorPreset] = useState(null)
+  const [experimentPreset, setExperimentPreset] = useState(null)
   const [backendStatus, setBackendStatus] = useState('Checking...')
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark')
 
@@ -153,6 +171,12 @@ function App() {
                 >
                   <i className="bi bi-calculator"></i>Calculators
                 </div>
+                <div 
+                  onClick={() => setActiveTab('experiments')} 
+                  className={`sidebar-link ${activeTab === 'experiments' ? 'active' : ''}`}
+                >
+                  <i className="bi bi-clipboard-pulse"></i>Experiment Analysis
+                </div>
               </div>
             </div>
             
@@ -181,6 +205,7 @@ function App() {
                 {activeTab === 'chemicals' && 'Chemical Database (Module 3)'}
                 {activeTab === 'reactions' && 'Reaction Assistant (Module 2)'}
                 {activeTab === 'calculators' && 'Laboratory Calculators (Module 1)'}
+                {activeTab === 'experiments' && 'Experiment Analysis & Safety (Module 4)'}
               </h1>
             </div>
             <div className="d-flex align-items-center gap-3">
@@ -223,12 +248,25 @@ function App() {
               />
             )}
             {activeTab === 'reactions' && (
-              <ReactionAssistant theme={theme} />
+              <ReactionAssistant 
+                theme={theme} 
+                onLaunchExperiment={(exp) => {
+                  setExperimentPreset(exp)
+                  setActiveTab('experiments')
+                }}
+              />
             )}
             {activeTab === 'calculators' && (
               <Calculators 
                 calculatorPreset={calculatorPreset} 
                 setCalculatorPreset={setCalculatorPreset} 
+              />
+            )}
+            {activeTab === 'experiments' && (
+              <ExperimentAnalysis 
+                theme={theme} 
+                experimentPreset={experimentPreset}
+                setExperimentPreset={setExperimentPreset}
               />
             )}
           </div>
