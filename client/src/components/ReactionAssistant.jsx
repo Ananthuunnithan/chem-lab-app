@@ -48,9 +48,35 @@ export function formatEquationReact(eqStr) {
   );
 }
 
-export default function ReactionAssistant({ theme }) {
+export default function ReactionAssistant({ theme, onLaunchExperiment }) {
   const [activeSubTab, setActiveSubTab] = useState('balancer') // 'balancer' or 'database'
-  
+  const [allExperiments, setAllExperiments] = useState([])
+
+  // Fetch experiments on mount for local matching
+  useEffect(() => {
+    axios.get('/api/experiments')
+      .then(res => setAllExperiments(res.data))
+      .catch(err => console.error('Error fetching experiments for recommender:', err))
+  }, [])
+
+  const findMatchingExperiment = (equation) => {
+    if (!equation || !allExperiments.length) return null
+    const clean = (f) => f.replace(/^[0-9\s]*/, '').replace(/\([a-zA-Z]+\)/g, '').trim().toLowerCase()
+
+    const parts = equation.split(/->|→|=/)
+    const lhs = parts[0] ? parts[0].split('+').map(clean) : []
+    const rhs = parts[1] ? parts[1].split('+').map(clean) : []
+
+    return allExperiments.find(exp => {
+      const expReactants = exp.reactants.map(clean)
+      const expProducts = exp.products.map(clean)
+
+      const reactantOverlap = lhs.some(r => expReactants.includes(r))
+      const productOverlap = rhs.some(p => expProducts.includes(p))
+      return reactantOverlap || productOverlap
+    })
+  }
+
   // Balancer States
   const [equationInput, setEquationInput] = useState('')
   const [balancerResult, setBalancerResult] = useState(null)
@@ -226,11 +252,34 @@ export default function ReactionAssistant({ theme }) {
                   <h5 className="text-muted small text-uppercase tracking-wider fw-bold mb-3">Balanced Output</h5>
                   
                   {/* Balanced Equation Block */}
-                  <div className="p-4 bg-white bg-opacity-5 rounded-3 mb-4 border border-info border-opacity-20 shadow-inner">
-                    <div className="fs-4 text-bright">
-                      {formatEquationReact(balancerResult.balancedEquation)}
-                    </div>
+                  <div className="p-4 bg-dark bg-opacity-40 border border-success border-opacity-20 rounded-3 mb-4">
+                  <h5 className="text-success fw-bold small text-uppercase tracking-wider mb-2">Balanced Reaction</h5>
+                  <div className="fs-4 text-bright">
+                    {formatEquationReact(balancerResult.balancedEquation)}
                   </div>
+                </div>
+
+                {(() => {
+                  const match = findMatchingExperiment(balancerResult.balancedEquation);
+                  return match && onLaunchExperiment ? (
+                    <div className="alert alert-info py-3 px-3 border-info border-opacity-20 bg-info bg-opacity-10 text-bright rounded-3 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 mb-4 fade-in-element">
+                      <div className="d-flex align-items-center gap-3">
+                        <div className="fs-3 text-info"><i className="bi bi-clipboard-pulse"></i></div>
+                        <div>
+                          <h6 className="mb-1 text-info fw-bold">Laboratory Guide Available!</h6>
+                          <p className="mb-0 small text-muted">You can perform interactive checklist and safety analysis for <strong>{match.title}</strong>.</p>
+                        </div>
+                      </div>
+                      <button 
+                        type="button"
+                        onClick={() => onLaunchExperiment(match)}
+                        className="btn btn-glow-primary btn-sm py-2 px-3 border-0 text-nowrap align-self-start align-self-sm-center"
+                      >
+                        Launch Lab Workspace
+                      </button>
+                    </div>
+                  ) : null;
+                })()}
 
                   <h5 className="text-muted small text-uppercase tracking-wider fw-bold mb-3">Atom Verification</h5>
                   <div className="table-responsive">
@@ -384,6 +433,19 @@ export default function ReactionAssistant({ theme }) {
                             }}
                           ></div>
                         </div>
+
+                        {(() => {
+                          const match = findMatchingExperiment(rxn.equation);
+                          return match && onLaunchExperiment ? (
+                            <button 
+                              type="button"
+                              onClick={() => onLaunchExperiment(match)}
+                              className="btn btn-sm btn-outline-info w-100 py-2 mt-3"
+                            >
+                              <i className="bi bi-clipboard-pulse me-1"></i>Run Interactive Lab Analysis
+                            </button>
+                          ) : null;
+                        })()}
                       </div>
                     </div>
                   </div>

@@ -17,6 +17,17 @@ export default function ChemicalDatabase({ setActiveTab, setCalculatorPreset, th
   const [loading, setLoading] = useState(false)
   const [selectedChemical, setSelectedChemical] = useState(null)
 
+  // PubChem Registry Search States
+  const [pubchemResult, setPubchemResult] = useState(null)
+  const [pubchemLoading, setPubchemLoading] = useState(false)
+  const [pubchemError, setPubchemError] = useState('')
+
+  // Clear PubChem states when search changes
+  useEffect(() => {
+    setPubchemResult(null)
+    setPubchemError('')
+  }, [query])
+
   // Add Custom Chemical Form States
   const [showAddForm, setShowAddForm] = useState(false)
   const [formError, setFormError] = useState('')
@@ -73,6 +84,48 @@ export default function ChemicalDatabase({ setActiveTab, setCalculatorPreset, th
     }
   }
 
+  const handlePubChemSearch = async () => {
+    if (!query.trim()) return
+    setPubchemLoading(true)
+    setPubchemError('')
+    setPubchemResult(null)
+    try {
+      const res = await axios.get(`/api/chemicals/pubchem?q=${encodeURIComponent(query)}`)
+      setPubchemResult(res.data)
+    } catch (err) {
+      console.error(err)
+      setPubchemError(err.response?.data?.message || 'Chemical not found in IUPAC / PubChem registry.')
+    } finally {
+      setPubchemLoading(false)
+    }
+  }
+
+  const handleImportPubChem = async () => {
+    if (!pubchemResult) return
+    try {
+      const response = await axios.post('/api/chemicals', {
+        name: pubchemResult.name,
+        formula: pubchemResult.formula,
+        molarMass: pubchemResult.molarMass.toString(),
+        physicalState: pubchemResult.physicalState,
+        colour: pubchemResult.colour,
+        density: pubchemResult.density,
+        hazards: pubchemResult.hazards.join(', '),
+        storage: pubchemResult.storage,
+        uses: pubchemResult.uses.join(', ')
+      })
+      setSuccessMessage(`Successfully imported ${response.data.name} to local database!`)
+      setQuery('')
+      setPubchemResult(null)
+      const freshList = await axios.get('/api/chemicals')
+      setChemicals(freshList.data)
+      setTimeout(() => setSuccessMessage(''), 3000)
+    } catch (err) {
+      console.error(err)
+      setFormError(err.response?.data?.message || 'Failed to import chemical to database.')
+    }
+  }
+
   // Fetch chemicals when search query changes
   useEffect(() => {
     const fetchChemicals = async () => {
@@ -116,6 +169,12 @@ export default function ChemicalDatabase({ setActiveTab, setCalculatorPreset, th
 
   return (
     <div className="fade-in-element">
+      {successMessage && (
+        <div className="alert alert-success border-success border-opacity-25 bg-success bg-opacity-10 text-success p-3 rounded-3 mb-4 fade-in-element">
+          <i className="bi bi-check-circle-fill me-2"></i>{successMessage}
+        </div>
+      )}
+
       {/* Search Header */}
       <div className="glass-panel p-4 mb-4">
         <div className="row align-items-center">
@@ -216,8 +275,96 @@ export default function ChemicalDatabase({ setActiveTab, setCalculatorPreset, th
             <div className="col-12">
               <div className="glass-panel p-5 text-center text-muted">
                 <i className="bi bi-clipboard-x fs-1 text-secondary mb-3"></i>
-                <h5>No Chemicals Found</h5>
-                <p className="small mb-0">Verify the spelling or search for alternative keywords.</p>
+                <h5 className="mb-2">No Chemicals Found in Local Inventory</h5>
+                <p className="small mb-4">We couldn't find matches for "{query}" in the local library.</p>
+                
+                {query.trim() && !pubchemResult && !pubchemLoading && (
+                  <button
+                    type="button"
+                    onClick={handlePubChemSearch}
+                    className="btn btn-sm btn-outline-info px-4 py-2 animate-pulse"
+                  >
+                    <i className="bi bi-search me-2"></i>Query IUPAC & PubChem Global Registry
+                  </button>
+                )}
+                
+                {pubchemLoading && (
+                  <div className="my-3">
+                    <div className="spinner-border spinner-border-sm text-info me-2" role="status"></div>
+                    <span className="small text-info">Searching global registry database...</span>
+                  </div>
+                )}
+                
+                {pubchemError && (
+                  <div className="text-danger small mt-3">
+                    <i className="bi bi-exclamation-triangle me-2"></i>{pubchemError}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {pubchemResult && (
+            <div className="col-12 mt-2">
+              <div className="glass-panel p-4 border-info border-opacity-35 bg-info bg-opacity-5 rounded-3 fade-in-element shadow-lg">
+                <div className="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                  <div>
+                    <span className="badge badge-info-custom mb-2">Global IUPAC Registry Match</span>
+                    <h3 className="text-bright fw-bold mb-1">{pubchemResult.name}</h3>
+                    <p className="text-muted small mb-0">IUPAC Name: <span className="text-info font-monospace">{pubchemResult.iupacName}</span></p>
+                  </div>
+                  <div className="text-end">
+                    <span className="fs-3 fw-bold text-info d-block">{formatFormula(pubchemResult.formula)}</span>
+                    <span className="badge bg-secondary">{pubchemResult.molarMass} g/mol</span>
+                  </div>
+                </div>
+
+                <div className="row g-3 mb-4">
+                  <div className="col-12 col-md-3">
+                    <span className="text-muted small d-block">Physical State:</span>
+                    <span className="text-bright fw-semibold">{pubchemResult.physicalState}</span>
+                  </div>
+                  <div className="col-12 col-md-3">
+                    <span className="text-muted small d-block">Color:</span>
+                    <span className="text-bright fw-semibold">{pubchemResult.colour}</span>
+                  </div>
+                  <div className="col-12 col-md-3">
+                    <span className="text-muted small d-block">Density:</span>
+                    <span className="text-bright fw-semibold">{pubchemResult.density}</span>
+                  </div>
+                  <div className="col-12 col-md-3">
+                    <span className="text-muted small d-block">PubChem CID:</span>
+                    <span className="text-bright font-monospace">{pubchemResult.pubchemCID}</span>
+                  </div>
+                </div>
+
+                <div className="row g-3 mb-4">
+                  <div className="col-12 col-md-6">
+                    <span className="text-muted small d-block mb-1">Deducted Safety Hazards:</span>
+                    <div className="d-flex flex-wrap gap-1">
+                      {pubchemResult.hazards.map((h, idx) => (
+                        <span key={idx} className="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-25 rounded-pill px-3 py-1 text-capitalize">
+                          {h}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <span className="text-muted small d-block mb-1">Recommended Storage Guidance:</span>
+                    <p className="text-bright small mb-0">{pubchemResult.storage}</p>
+                  </div>
+                </div>
+
+                <div className="border-top border-secondary border-opacity-10 pt-3 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+                  <span className="text-muted small"><i className="bi bi-info-circle me-1"></i>Found in PubChem registry database. Import to inventory to use in lab analysis.</span>
+                  <button
+                    type="button"
+                    onClick={handleImportPubChem}
+                    className="btn btn-glow-primary py-2 px-4 border-0"
+                  >
+                    <i className="bi bi-cloud-arrow-down-fill me-2"></i>Import to Local Inventory
+                  </button>
+                </div>
               </div>
             </div>
           )}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import axios from 'axios'
 import { formatFormula } from './ChemicalDatabase.jsx'
 
 export default function Calculators({ calculatorPreset, setCalculatorPreset }) {
@@ -38,13 +39,72 @@ export default function Calculators({ calculatorPreset, setCalculatorPreset }) {
   })
   const [massResult, setMassResult] = useState(null)
 
+  // --- DATABASE LOOKUP STATES ---
+  const [molaritySearch, setMolaritySearch] = useState('')
+  const [molaritySuggestions, setMolaritySuggestions] = useState([])
+  const [molarityActiveLabel, setMolarityActiveLabel] = useState('')
+
+  const [massSearch, setMassSearch] = useState('')
+  const [massSuggestions, setMassSuggestions] = useState([])
+  const [massActiveLabel, setMassActiveLabel] = useState('')
+
+  // Fetch suggestions for molarity calculator
+  useEffect(() => {
+    if (!molaritySearch.trim()) {
+      setMolaritySuggestions([])
+      return
+    }
+
+    const fetchSuggestions = async () => {
+      try {
+        const response = await axios.get(`/api/chemicals?q=${molaritySearch}`)
+        setMolaritySuggestions(response.data)
+      } catch (err) {
+        console.error('Error fetching search suggestions:', err)
+      }
+    }
+
+    const delayDebounce = setTimeout(() => {
+      fetchSuggestions()
+    }, 250)
+
+    return () => clearTimeout(delayDebounce)
+  }, [molaritySearch])
+
+  // Fetch suggestions for mass calculator
+  useEffect(() => {
+    if (!massSearch.trim()) {
+      setMassSuggestions([])
+      return
+    }
+
+    const fetchSuggestions = async () => {
+      try {
+        const response = await axios.get(`/api/chemicals?q=${massSearch}`)
+        setMassSuggestions(response.data)
+      } catch (err) {
+        console.error('Error fetching search suggestions:', err)
+      }
+    }
+
+    const delayDebounce = setTimeout(() => {
+      fetchSuggestions()
+    }, 250)
+
+    return () => clearTimeout(delayDebounce)
+  }, [massSearch])
+
   // Sync preset if selected from Chemical Database
   useEffect(() => {
     if (calculatorPreset) {
       // Auto-fill molarity calculator's molar mass
       setMolarityInputs(prev => ({ ...prev, molarMass: calculatorPreset.molarMass }))
+      setMolarityActiveLabel(`${calculatorPreset.name} (${calculatorPreset.formula})`)
+      
       // Auto-fill mass required calculator's molar mass
       setMassInputs(prev => ({ ...prev, molarMass: calculatorPreset.molarMass }))
+      setMassActiveLabel(`${calculatorPreset.name} (${calculatorPreset.formula})`)
+      
       // Clear results since inputs changed
       setMolarityResult(null)
       setMassResult(null)
@@ -232,7 +292,11 @@ export default function Calculators({ calculatorPreset, setCalculatorPreset }) {
             <strong className="text-bright">{calculatorPreset.molarMass} g/mol</strong>
           </div>
           <button 
-            onClick={() => setCalculatorPreset(null)} 
+            onClick={() => {
+              setCalculatorPreset(null)
+              setMolarityActiveLabel('')
+              setMassActiveLabel('')
+            }} 
             className="btn btn-sm btn-outline-danger py-1"
           >
             Clear Preset
@@ -309,10 +373,82 @@ export default function Calculators({ calculatorPreset, setCalculatorPreset }) {
                         className="form-control"
                         placeholder="g/mol"
                         value={molarityInputs.molarMass}
-                        onChange={(e) => setMolarityInputs(prev => ({ ...prev, molarMass: e.target.value }))}
+                        onChange={(e) => {
+                          setMolarityInputs(prev => ({ ...prev, molarMass: e.target.value }))
+                          setMolarityActiveLabel('')
+                        }}
                         required
                       />
                       <span className="input-group-text bg-transparent border-secondary border-opacity-25 text-muted">g/mol</span>
+                    </div>
+                    {/* Database Search Input Group */}
+                    <div className="position-relative mt-2">
+                      <div className="input-group input-group-sm">
+                        <span className="input-group-text bg-transparent border-secondary border-opacity-25 text-muted">
+                          <i className="bi bi-search small"></i>
+                        </span>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm text-info bg-transparent border-secondary border-opacity-25"
+                          placeholder="Search database to autofill molar mass..."
+                          value={molaritySearch}
+                          onChange={(e) => setMolaritySearch(e.target.value)}
+                        />
+                        {molaritySearch && (
+                          <button 
+                            type="button" 
+                            className="btn btn-outline-secondary border-opacity-25 btn-sm" 
+                            onClick={() => setMolaritySearch('')}
+                          >
+                            <i className="bi bi-x"></i>
+                          </button>
+                        )}
+                      </div>
+                      
+                      {/* Suggestions list */}
+                      {molaritySuggestions.length > 0 && (
+                        <div className="position-absolute w-100 mt-1 glass-panel border-info border-opacity-20 shadow-lg p-0 overflow-y-auto" style={{ zIndex: 100, maxHeight: '200px' }}>
+                          <div className="list-group list-group-flush bg-transparent">
+                            {molaritySuggestions.map((chem) => (
+                              <button
+                                key={chem._id}
+                                type="button"
+                                className="list-group-item list-group-item-action bg-dark bg-opacity-75 border-secondary border-opacity-10 text-start py-2 text-bright small d-flex justify-content-between align-items-center"
+                                onClick={() => {
+                                  setMolarityInputs(prev => ({ ...prev, molarMass: chem.molarMass }))
+                                  setMolarityActiveLabel(`${chem.name} (${chem.formula})`)
+                                  setMolaritySearch('')
+                                  setMolaritySuggestions([])
+                                }}
+                              >
+                                <span>
+                                  <strong className="text-info font-monospace me-2">{formatFormula(chem.formula)}</strong>
+                                  <span className="text-muted">{chem.name}</span>
+                                </span>
+                                <span className="badge badge-info-custom">{chem.molarMass} g/mol</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Active selected label banner */}
+                      {molarityActiveLabel && (
+                        <div className="d-flex align-items-center justify-content-between mt-1.5 fs-7 text-info bg-info bg-opacity-5 p-1 px-2 rounded-2 border border-info border-opacity-10">
+                          <span>
+                            <i className="bi bi-tag-fill me-1"></i>
+                            Selected: <strong>{molarityActiveLabel}</strong>
+                          </span>
+                          <button 
+                            type="button" 
+                            className="btn btn-link p-0 text-danger border-0 small ms-2"
+                            style={{ textDecoration: 'none' }}
+                            onClick={() => setMolarityActiveLabel('')}
+                          >
+                            <i className="bi bi-x-circle-fill"></i>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -529,10 +665,82 @@ export default function Calculators({ calculatorPreset, setCalculatorPreset }) {
                         className="form-control"
                         placeholder="g/mol"
                         value={massInputs.molarMass}
-                        onChange={(e) => setMassInputs(prev => ({ ...prev, molarMass: e.target.value }))}
+                        onChange={(e) => {
+                          setMassInputs(prev => ({ ...prev, molarMass: e.target.value }))
+                          setMassActiveLabel('')
+                        }}
                         required
                       />
                       <span className="input-group-text bg-transparent border-secondary border-opacity-25 text-muted">g/mol</span>
+                    </div>
+                    {/* Database Search Input Group */}
+                    <div className="position-relative mt-2">
+                      <div className="input-group input-group-sm">
+                        <span className="input-group-text bg-transparent border-secondary border-opacity-25 text-muted">
+                          <i className="bi bi-search small"></i>
+                        </span>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm text-info bg-transparent border-secondary border-opacity-25"
+                          placeholder="Search database to autofill molar mass..."
+                          value={massSearch}
+                          onChange={(e) => setMassSearch(e.target.value)}
+                        />
+                        {massSearch && (
+                          <button 
+                            type="button" 
+                            className="btn btn-outline-secondary border-opacity-25 btn-sm" 
+                            onClick={() => setMassSearch('')}
+                          >
+                            <i className="bi bi-x"></i>
+                          </button>
+                        )}
+                      </div>
+                      
+                      {/* Suggestions list */}
+                      {massSuggestions.length > 0 && (
+                        <div className="position-absolute w-100 mt-1 glass-panel border-info border-opacity-20 shadow-lg p-0 overflow-y-auto" style={{ zIndex: 100, maxHeight: '200px' }}>
+                          <div className="list-group list-group-flush bg-transparent">
+                            {massSuggestions.map((chem) => (
+                              <button
+                                key={chem._id}
+                                type="button"
+                                className="list-group-item list-group-item-action bg-dark bg-opacity-75 border-secondary border-opacity-10 text-start py-2 text-bright small d-flex justify-content-between align-items-center"
+                                onClick={() => {
+                                  setMassInputs(prev => ({ ...prev, molarMass: chem.molarMass }))
+                                  setMassActiveLabel(`${chem.name} (${chem.formula})`)
+                                  setMassSearch('')
+                                  setMassSuggestions([])
+                                }}
+                              >
+                                <span>
+                                  <strong className="text-info font-monospace me-2">{formatFormula(chem.formula)}</strong>
+                                  <span className="text-muted">{chem.name}</span>
+                                </span>
+                                <span className="badge badge-info-custom">{chem.molarMass} g/mol</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Active selected label banner */}
+                      {massActiveLabel && (
+                        <div className="d-flex align-items-center justify-content-between mt-1.5 fs-7 text-info bg-info bg-opacity-5 p-1 px-2 rounded-2 border border-info border-opacity-10">
+                          <span>
+                            <i className="bi bi-tag-fill me-1"></i>
+                            Selected: <strong>{massActiveLabel}</strong>
+                          </span>
+                          <button 
+                            type="button" 
+                            className="btn btn-link p-0 text-danger border-0 small ms-2"
+                            style={{ textDecoration: 'none' }}
+                            onClick={() => setMassActiveLabel('')}
+                          >
+                            <i className="bi bi-x-circle-fill"></i>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 

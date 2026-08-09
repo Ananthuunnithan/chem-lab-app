@@ -1,18 +1,19 @@
 /* Core Theme Variables */
 :root {
   --bg-color: #0b0f19;
-  --panel-bg: rgba(17, 25, 40, 0.85);
+  --panel-bg: rgba(24, 40, 17, 0.85);
   --border-color: rgba(255, 255, 255, 0.12);
   --border-focus: rgba(0, 210, 255, 0.5);
-  
+
   --primary-glow: #00f2fe;
   --secondary-glow: #4facfe;
   --accent-purple: #7f00ff;
-  
+
   --text-main: #f1f5f9;
-  --text-muted: #cbd5e1; /* Increased brightness for readability on dark backgrounds */
+  --text-muted: #cbd5e1;
+  /* Increased brightness for readability on dark backgrounds */
   --text-bright: #ffffff;
-  
+
   --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
   --neon-shadow: 0 0 15px rgba(0, 242, 254, 0.25);
   --transition-speed: 0.3s;
@@ -24,15 +25,15 @@
   --panel-bg: rgba(255, 255, 255, 0.75);
   --border-color: rgba(15, 23, 42, 0.08);
   --border-focus: rgba(14, 165, 233, 0.4);
-  
+
   --primary-glow: #0284c7;
   --secondary-glow: #0369a1;
   --accent-purple: #6d28d9;
-  
+
   --text-main: #334155;
   --text-muted: #64748b;
   --text-bright: #0f172a;
-  
+
   --card-shadow: 0 8px 32px 0 rgba(148, 163, 184, 0.12);
   --neon-shadow: 0 0 15px rgba(14, 165, 233, 0.12);
 }
@@ -43,7 +44,7 @@ body {
   padding: 0;
   font-family: 'Outfit', sans-serif;
   background-color: var(--bg-color);
-  background-image: 
+  background-image:
     radial-gradient(at 0% 0%, rgba(79, 172, 254, 0.08) 0px, transparent 50%),
     radial-gradient(at 100% 0%, rgba(127, 0, 255, 0.08) 0px, transparent 50%);
   background-attachment: fixed;
@@ -57,13 +58,16 @@ body {
   width: 8px;
   height: 8px;
 }
+
 ::-webkit-scrollbar-track {
   background: var(--bg-color);
 }
+
 ::-webkit-scrollbar-thumb {
   background: rgba(0, 210, 255, 0.2);
   border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(0, 210, 255, 0.4);
 }
@@ -105,7 +109,8 @@ body {
 }
 
 /* Form Controls & Styling */
-.form-control, .form-select {
+.form-control,
+.form-select {
   background-color: rgba(255, 255, 255, 0.04) !important;
   border: 1px solid var(--border-color) !important;
   color: var(--text-bright) !important;
@@ -113,7 +118,8 @@ body {
   transition: all var(--transition-speed) ease !important;
 }
 
-.form-control:focus, .form-select:focus {
+.form-control:focus,
+.form-select:focus {
   border-color: var(--primary-glow) !important;
   box-shadow: 0 0 8px rgba(0, 242, 254, 0.25) !important;
   background-color: rgba(255, 255, 255, 0.06) !important;
@@ -205,8 +211,15 @@ body {
 
 /* Animations */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .fade-in-element {
@@ -234,7 +247,7 @@ body {
 
 /* Light Mode Overrides */
 :root.light-theme body {
-  background-image: 
+  background-image:
     radial-gradient(at 0% 0%, rgba(14, 165, 233, 0.06) 0px, transparent 50%),
     radial-gradient(at 100% 0%, rgba(109, 40, 217, 0.05) 0px, transparent 50%);
 }
@@ -254,12 +267,14 @@ body {
   color: #ffffff;
 }
 
-:root.light-theme .form-control, :root.light-theme .form-select {
+:root.light-theme .form-control,
+:root.light-theme .form-select {
   background-color: rgba(15, 23, 42, 0.03) !important;
   color: var(--text-bright) !important;
 }
 
-:root.light-theme .form-control:focus, :root.light-theme .form-select:focus {
+:root.light-theme .form-control:focus,
+:root.light-theme .form-select:focus {
   background-color: #ffffff !important;
 }
 
@@ -279,4 +294,3 @@ body {
 :root.light-theme .table th {
   color: var(--text-muted) !important;
 }
-

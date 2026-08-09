@@ -1,5 +1,6 @@
 import express from 'express'
 import Chemical from '../models/Chemical.js'
+import https from 'https'
 
 const router = express.Router()
 
@@ -19,7 +20,6 @@ router.get('/', async (req, res) => {
       }
     }
     
-    // Limit to 50 results to prevent overloading the network
     const chemicals = await Chemical.find(query).limit(50)
     res.json(chemicals)
   } catch (err) {
@@ -28,6 +28,118 @@ router.get('/', async (req, res) => {
       message: 'Failed to search chemical database.', 
       error: err.message 
     })
+  }
+})
+
+// Helper to make native https JSON requests
+const fetchJson = (url) => {
+  return new Promise((resolve, reject) => {
+    https.get(url, (res) => {
+      let data = ''
+      res.on('data', chunk => data += chunk)
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(data))
+        } catch (e) {
+          reject(e)
+        }
+      })
+    }).on('error', reject)
+  })
+}
+
+// GET /api/chemicals/pubchem - Search global IUPAC / PubChem registry
+router.get('/pubchem', async (req, res) => {
+  try {
+    const { q } = req.query
+    if (!q || q.trim() === '') {
+      return res.status(400).json({ message: 'Query parameter "q" is required.' })
+    }
+
+    const queryStr = q.trim()
+    
+    let properties = []
+    let searchUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(queryStr)}/property/IUPACName,MolecularFormula,MolecularWeight/JSON`
+    
+    try {
+      const data = await fetchJson(searchUrl)
+      if (data && data.PropertyTable && data.PropertyTable.Properties) {
+        properties = data.PropertyTable.Properties
+      }
+    } catch (err) {
+      // If search by name fails, try by fastformula
+      try {
+        searchUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/fastformula/${encodeURIComponent(queryStr)}/property/IUPACName,MolecularFormula,MolecularWeight/JSON`
+        const formulaData = await fetchJson(searchUrl)
+        if (formulaData && formulaData.PropertyTable && formulaData.PropertyTable.Properties) {
+          properties = formulaData.PropertyTable.Properties
+        }
+      } catch (errFormula) {
+        return res.status(404).json({ message: 'Chemical not found in IUPAC / PubChem registry.' })
+      }
+    }
+
+    if (!properties || properties.length === 0) {
+      return res.status(404).json({ message: 'Chemical not found in IUPAC / PubChem registry.' })
+    }
+
+    const bestMatch = properties[0]
+    
+    // Normalization & Deductions
+    const name = queryStr.charAt(0).toUpperCase() + queryStr.slice(1)
+    const formula = bestMatch.MolecularFormula
+    const molarMass = parseFloat(bestMatch.MolecularWeight)
+    const iupacName = bestMatch.IUPACName || name
+
+    const lowerName = name.toLowerCase()
+    const lowerIupac = iupacName.toLowerCase()
+    const lowerFormula = formula.toLowerCase()
+
+    let hazards = ['Irritant']
+    let storage = 'Store in a cool, dry place. Keep container tightly closed.'
+    let physicalState = 'Solid'
+    let colour = 'White'
+    let density = 'N/A'
+
+    // Deduce standard hazards and properties based on formula/name patterns
+    if (lowerName.includes('acid') || lowerIupac.includes('acid') || formula.startsWith('H')) {
+      hazards = ['Corrosive', 'Toxic']
+      storage = 'Store in a dedicated acid cabinet. Keep away from strong bases.'
+      physicalState = 'Liquid'
+      colour = 'Colorless'
+    } else if (lowerName.includes('hydroxide') || lowerIupac.includes('hydroxide')) {
+      hazards = ['Corrosive']
+      storage = 'Store in a dry location. Keep container tightly closed to prevent moisture absorption.'
+    } else if (lowerFormula.includes('cu') || lowerFormula.includes('ba') || lowerFormula.includes('pb') || lowerFormula.includes('ag')) {
+      hazards = ['Toxic', 'Environmental hazard']
+      storage = 'Keep in a secure chemical cabinet. Dispose of as hazardous waste.'
+    } else if (lowerFormula.includes('cl2') || lowerFormula.includes('o2') || lowerFormula.includes('n2')) {
+      physicalState = 'Gas'
+      colour = 'Colorless'
+      storage = 'Store gas cylinder in a cool, well-ventilated location secured upright.'
+      hazards = ['Safe']
+      if (lowerFormula.includes('cl2')) {
+        hazards = ['Toxic', 'Corrosive']
+        colour = 'Greenish-yellow'
+      }
+    }
+
+    res.json({
+      name: name,
+      formula: formula,
+      molarMass: molarMass,
+      iupacName: iupacName,
+      physicalState: physicalState,
+      colour: colour,
+      density: density,
+      hazards: hazards,
+      storage: storage,
+      uses: ['Laboratory reagent', 'Scientific study'],
+      pubchemCID: bestMatch.CID
+    })
+  } catch (err) {
+    console.error('PubChem search error:', err)
+    res.status(500).json({ message: 'Failed to search IUPAC / PubChem registry.', error: err.message })
   }
 })
 
